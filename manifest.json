@@ -1,0 +1,33 @@
+{
+  "name": "Progressive Timer + Metronome",
+  "short_name": "Timer Metronome",
+  "description": "Aplicación de timer progresivo con metronomo integrado para entrenamientos",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#00ff00",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23000000' width='192' height='192'/><circle cx='96' cy='96' r='80' fill='%2300ff00'/><circle cx='96' cy='96' r='70' fill='%23000000'/><text x='96' y='110' font-size='60' font-weight='bold' fill='%2300ff00' text-anchor='middle' font-family='Arial'>⏱</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect fill='%23000000' width='512' height='512'/><circle cx='256' cy='256' r='200' fill='%2300ff00'/><circle cx='256' cy='256' r='180' fill='%23000000'/><text x='256' y='290' font-size='150' font-weight='bold' fill='%2300ff00' text-anchor='middle' font-family='Arial'>⏱</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "screenshots": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 720'><rect fill='%23000000' width='540' height='720'/><rect fill='%231a1a1a' x='20' y='60' width='500' height='600' rx='20'/><text x='270' y='150' font-size='48' font-weight='bold' fill='%2300ff00' text-anchor='middle'>⏱ Timer</text><text x='270' y='250' font-size='80' font-weight='bold' fill='%2300ff00' text-anchor='middle'>0:00</text><text x='270' y='350' font-size='24' fill='%2300ff00' text-anchor='middle'>Ronda 1 / 10</text><circle cx='270' cy='500' r='40' fill='%2300ff00'/><text x='270' y='515' font-size='24' font-weight='bold' fill='%23000000' text-anchor='middle'>▶</text></svg>",
+      "sizes": "540x720",
+      "type": "image/svg+xml",
+      "form_factor": "narrow"
+    }
+  ]
+}

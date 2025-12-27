@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Progressive Time Delay Timer + Metronome</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#00ff00">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Timer Metronome">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23000000' width='192' height='192'/><circle cx='96' cy='96' r='80' fill='%2300ff00'/><circle cx='96' cy='96' r='70' fill='%23000000'/><text x='96' y='110' font-size='60' font-weight='bold' fill='%2300ff00' text-anchor='middle' font-family='Arial'>⏱</text></svg>">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #000000;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background-color: #1a1a1a;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .display-section {
+            background-color: #0a0a0a;
+            border-radius: 15px;
+            padding: 40px;
+            margin-bottom: 30px;
+            text-align: center;
+            border: 2px solid #333;
+        }
+
+        .timer-display {
+            font-size: 80px;
+            font-weight: bold;
+            color: #ffffff;
+            margin-bottom: 20px;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 5px;
+            transition: color 0.3s ease, opacity 0.5s ease;
+        }
+
+        .timer-display.blinking {
+            animation: blink 0.5s infinite;
+        }
+
+        .timer-display.paused {
+            color: #ff4444;
+        }
+
+        .timer-display.active {
+            color: #00ff00;
+        }
+
+        .timer-display.precounting {
+            color: #ff4444;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.2; }
+        }
+
+        .round-info {
+            font-size: 18px;
+            color: #888;
+            margin-bottom: 10px;
+        }
+
+        .round-counter {
+            font-size: 16px;
+            color: #00ff00;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            font-size: 16px;
+            color: #00ff00;
+            font-weight: 600;
+            height: 24px;
+        }
+
+        .status.paused {
+            color: #ff4444;
+        }
+
+        .status.stopped {
+            color: #ff4444;
+        }
+
+        .status.resting {
+            color: #ffaa00;
+        }
+
+        .controls-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            padding: 15px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-start {
+            background-color: #00ff00;
+            color: #000000;
+            grid-column: 1 / 2;
+        }
+
+        .btn-start:hover {
+            background-color: #00dd00;
+            transform: scale(1.05);
+        }
+
+        .btn-pause {
+            background-color: #ffaa00;
+            color: #000000;
+            grid-column: 2 / 3;
+        }
+
+        .btn-pause:hover {
+            background-color: #ff9900;
+            transform: scale(1.05);
+        }
+
+        .btn-stop {
+            background-color: #ff4444;
+            color: #ffffff;
+            grid-column: 3 / 4;
+        }
+
+        .btn-stop:hover {
+            background-color: #ff2222;
+            transform: scale(1.05);
+        }
+
+        .btn-reset {
+            background-color: #666666;
+            color: #ffffff;
+            grid-column: 4 / 5;
+        }
+
+        .btn-reset:hover {
+            background-color: #777777;
+            transform: scale(1.05);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .settings-section {
+            background-color: #0a0a0a;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 2px solid #333;
+        }
+
+        .settings-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #ffffff;
+        }
+
+        .setting-group {
+            margin-bottom: 20px;
+        }
+
+        .setting-group:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        input[type="number"],
+        input[type="range"],
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #333;
+            border-radius: 8px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        input[type="number"]:focus,
+        input[type="range"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #00ff00;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .three-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+        }
+
+        .metronome-section {
+            background-color: #0a0a0a;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 2px solid #333;
+        }
+
+        .metronome-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #ffffff;
+        }
+
+        .bpm-wheel-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 20px;
+        }
+
+        .bpm-wheel {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, #00ff00 0%, #00dd00 25%, #00ff00 50%, #00dd00 75%, #00ff00 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: grab;
+            user-select: none;
+            position: relative;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+        }
+
+        .bpm-wheel:active {
+            cursor: grabbing;
+        }
+
+        .bpm-wheel-inner {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            background-color: #0a0a0a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .bpm-display {
+            font-size: 48px;
+            font-weight: bold;
+            color: #00ff00;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bpm-label {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .bpm-info {
+            text-align: center;
+        }
+
+        .bpm-info-value {
+            font-size: 24px;
+            color: #00ff00;
+            font-weight: 600;
+        }
+
+        .bpm-info-label {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .tap-button {
+            width: 100%;
+            padding: 20px;
+            background-color: #00ff00;
+            color: #000000;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 15px;
+            transition: all 0.1s ease;
+        }
+
+        .tap-button:active {
+            background-color: #00dd00;
+            transform: scale(0.98);
+        }
+
+        .tap-button:hover {
+            background-color: #00dd00;
+        }
+
+        .metronome-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 28px;
+            background-color: #333;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .toggle-switch.active {
+            background-color: #00ff00;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 22px;
+            height: 22px;
+            background-color: #ffffff;
+            border-radius: 50%;
+            transition: left 0.3s;
+        }
+
+        .toggle-switch.active .toggle-slider {
+            left: 25px;
+        }
+
+        .metronome-mode-selector {
+            background-color: #1a1a1a;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .mode-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #00ff00;
+            margin-bottom: 10px;
+        }
+
+        .mode-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .mode-btn {
+            padding: 10px;
+            background-color: #333;
+            color: #aaa;
+            border: 2px solid #333;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .mode-btn.active {
+            background-color: #00ff00;
+            color: #000000;
+            border-color: #00ff00;
+        }
+
+        .mode-btn:hover {
+            border-color: #00ff00;
+        }
+
+        .long-session-section {
+            background-color: #0a0a0a;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 2px solid #333;
+        }
+
+        .long-session-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #ffffff;
+        }
+
+        .long-session-display {
+            background-color: #1a1a1a;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .long-session-timer {
+            font-size: 60px;
+            font-weight: bold;
+            color: #00ff00;
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 10px;
+        }
+
+        .long-session-timer.paused {
+            color: #ff4444;
+        }
+
+        .long-session-bpm {
+            font-size: 18px;
+            color: #00ff00;
+            font-weight: 600;
+        }
+
+        .long-session-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .long-session-controls button {
+            padding: 12px;
+            font-size: 14px;
+        }
+
+        .long-session-info {
+            background-color: #1a1a1a;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            font-size: 13px;
+            color: #aaa;
+        }
+
+        .long-session-info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #333;
+        }
+
+        .long-session-info-item:last-child {
+            border-bottom: none;
+        }
+
+        .stats-section {
+            background-color: #0a0a0a;
+            border-radius: 15px;
+            padding: 25px;
+            border: 2px solid #333;
+        }
+
+        .stats-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #ffffff;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #333;
+            font-size: 14px;
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            color: #888;
+        }
+
+        .stat-value {
+            color: #00ff00;
+            font-weight: 600;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: #333;
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: #00ff00;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 25px;
+            }
+
+            .timer-display {
+                font-size: 60px;
+            }
+
+            .controls-section {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .btn-start,
+            .btn-pause,
+            .btn-stop,
+            .btn-reset {
+                grid-column: auto;
+            }
+
+            .two-column,
+            .three-column {
+                grid-template-columns: 1fr;
+            }
+
+            .bpm-wheel-container {
+                flex-direction: column;
+            }
+
+            .long-session-controls {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⏱️ Progressive Time Delay + 🎵 Metronome</h1>
+        <p class="subtitle">Incremento automático + metrónomo continuo</p>
+
+        <!-- Display Section -->
+        <div class="display-section">
+            <div class="timer-display active" id="timerDisplay">0:00</div>
+            <div class="round-counter" id="roundCounter">Ronda 1 / 10</div>
+            <div class="round-info">
+                Duración: <span id="currentDuration">5</span><span id="durationUnitDisplay">s</span>
+            </div>
+            <div class="status" id="status">Listo para comenzar</div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls-section">
+            <button class="btn-start" id="startBtn" onclick="startTimer()">Iniciar</button>
+            <button class="btn-pause" id="pauseBtn" onclick="pauseTimer()" disabled>Pausar</button>
+            <button class="btn-stop" id="stopBtn" onclick="stopTimer()" disabled>Detener</button>
+            <button class="btn-reset" id="resetBtn" onclick="resetTimer()">Reiniciar</button>
+        </div>
+
+        <!-- Settings Timer Ejercicio -->
+        <div class="settings-section">
+            <div class="settings-title">⚙️ Configuración Timer Ejercicio</div>
+
+            <div class="setting-group">
+                <label for="durationUnit">Unidad de tiempo</label>
+                <select id="durationUnit" onchange="updateSettings()">
+                    <option value="seconds">Segundos</option>
+                    <option value="minutes">Minutos</option>
+                </select>
+            </div>
+
+            <div class="three-column">
+                <div class="setting-group">
+                    <label for="startDuration">Duración inicial</label>
+                    <input type="number" id="startDuration" value="5" min="1" max="300" onchange="updateSettings()">
+                </div>
+                <div class="setting-group">
+                    <label for="increment">Incremento por ronda (0 = sin incremento)</label>
+                    <input type="number" id="increment" value="1" min="0" max="60" onchange="updateSettings()">
+                </div>
+                <div class="setting-group">
+                    <label for="maxDuration">Duración máxima</label>
+                    <input type="number" id="maxDuration" value="20" min="1" max="300" onchange="updateSettings()" id="maxDurationInput">
+                </div>
+            </div>
+
+            <div class="two-column">
+                <div class="setting-group">
+                    <label for="totalRounds" id="totalRoundsLabel">Total de rondas (calculado)</label>
+                    <input type="number" id="totalRounds" value="16" min="1" max="100" disabled style="background-color: #0a0a0a; opacity: 0.7;" id="totalRoundsInput" onchange="updateTotalRounds()">
+                </div>
+                <div class="setting-group">
+                    <label for="precountDuration">Preconteo (seg)</label>
+                    <input type="number" id="precountDuration" value="3" min="1" max="10" onchange="updateSettings()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Metronome Section -->
+        <div class="metronome-section">
+            <div class="metronome-title">🎵 Metrónomo</div>
+            
+            <div class="metronome-toggle">
+                <label style="margin-bottom: 0;">Metrónomo activo:</label>
+                <div class="toggle-switch active" id="metronomeToggle" onclick="toggleMetronome()">
+                    <div class="toggle-slider"></div>
+                </div>
+            </div>
+
+            <div class="metronome-mode-selector">
+                <div class="mode-label">Metrónomo con:</div>
+                <div class="mode-buttons">
+                    <button class="mode-btn active" onclick="setMetronomeMode('exercise')">Timer Ejercicio</button>
+                    <button class="mode-btn" onclick="setMetronomeMode('session')">Sesión Larga</button>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label for="soundType">Tipo de Sonido</label>
+                <select id="soundType" onchange="updateSoundType()">
+                    <option value="clave">Clave</option>
+                    <option value="bell">Campana</option>
+                    <option value="beep">Beep</option>
+                    <option value="click">Click</option>
+                </select>
+            </div>
+
+            <div class="bpm-wheel-container">
+                <div class="bpm-wheel" id="bpmWheel">
+                    <div class="bpm-wheel-inner">
+                        <div class="bpm-display" id="bpmDisplay">120</div>
+                        <div class="bpm-label">BPM</div>
+                    </div>
+                </div>
+                <div class="bpm-info">
+                    <div class="bpm-info-value" id="bpmValue">120</div>
+                    <div class="bpm-info-label">BPM</div>
+                </div>
+            </div>
+
+            <button class="tap-button" id="tapButton" onmousedown="tapTempo()" ontouchstart="tapTempo()">TAP TEMPO</button>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px;">
+                <button class="btn-start" style="padding: 12px 10px; font-size: 14px;" onclick="startIndependentMetronome()" id="metronomeStartBtn">Iniciar</button>
+                <button class="btn-stop" style="padding: 12px 10px; font-size: 14px;" onclick="stopIndependentMetronome()" id="metronomeStopBtn" disabled>Detener</button>
+            </div>
+        </div>
+
+        <!-- Long Session Section -->
+        <div class="long-session-section">
+            <div class="long-session-title">⏳ Sesión Larga (Aceleración de BPM)</div>
+            
+            <div class="long-session-display">
+                <div class="long-session-timer" id="longSessionTimer">0:00</div>
+                <div class="long-session-bpm" id="longSessionBPM">120 BPM</div>
+                <div style="font-size: 12px; color: #888; margin-top: 10px;">Duración de sesión</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <div class="long-session-controls">
+                <button class="btn-start" onclick="startLongSession()">Iniciar</button>
+                <button class="btn-pause" onclick="pauseLongSession()">Pausar</button>
+                <button class="btn-stop" onclick="stopLongSession()">Detener</button>
+                <button class="btn-reset" onclick="resetLongSession()">Reiniciar</button>
+            </div>
+
+            <div style="background-color: #1a1a1a; border-radius: 10px; padding: 15px; margin-top: 15px;">
+                <div style="font-size: 13px; font-weight: 600; color: #00ff00; margin-bottom: 10px;">⚡ Configuración de Aceleración</div>
+                <div class="two-column">
+                    <div class="setting-group">
+                        <label for="sessionDuration">Duración de sesión (min)</label>
+                        <input type="number" id="sessionDuration" value="20" min="1" max="60" onchange="updateLongSessionSettings()">
+                    </div>
+                    <div class="setting-group">
+                        <label for="bpmIncrement">Aumentar X BPM</label>
+                        <input type="number" id="bpmIncrement" value="5" min="1" max="20" onchange="updateLongSessionSettings()">
+                    </div>
+                </div>
+                <div class="two-column">
+                    <div class="setting-group">
+                        <label for="bpmIncrementTime">Cada X minutos</label>
+                        <input type="number" id="bpmIncrementTime" value="2" min="1" max="10" onchange="updateLongSessionSettings()">
+                    </div>
+                    <div class="setting-group">
+                        <label for="bpmFinal">BPM Final (Calculado)</label>
+                        <input type="number" id="bpmFinal" value="170" min="40" max="240" disabled style="background-color: #0a0a0a; opacity: 0.7;">
+                    </div>
+                </div>
+            </div>
+
+            <div class="long-session-info">
+                <div class="long-session-info-item">
+                    <span>BPM Inicial:</span>
+                    <span id="bpmStartDisplay">120</span>
+                </div>
+                <div class="long-session-info-item">
+                    <span>BPM Final:</span>
+                    <span id="bpmTargetDisplay">170</span>
+                </div>
+                <div class="long-session-info-item">
+                    <span>Incrementos totales:</span>
+                    <span id="totalIncrements">12</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="stats-section">
+            <div class="stats-title">📊 Estadísticas Sesión Larga</div>
+            <div class="stat-item">
+                <span class="stat-label">BPM máximo alcanzado:</span>
+                <span class="stat-value" id="maxBPM">120</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">BPM mínimo alcanzado:</span>
+                <span class="stat-value" id="minBPM">120</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">BPM promedio:</span>
+                <span class="stat-value" id="avgBPM">120</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Sesiones completadas:</span>
+                <span class="stat-value" id="sessionsCompleted">0</span>
+            </div>
+        </div>
+
+        <div style="background-color: #1a1a1a; border-left: 4px solid #00ff00; padding: 15px; border-radius: 8px; margin-top: 20px; font-size: 13px; color: #aaa; line-height: 1.6;">
+            <strong>💡 Cómo usar:</strong><br>
+            • Timer Ejercicio: Incremento automático por ronda<br>
+            • Sesión Larga: Acelera BPM cada X minutos hasta objetivo<br>
+            • Metrónomo: Sigue sonando en descanso<br>
+            • Detener: Detiene todo (tiempo y metrónomo)<br>
+            • Colores: Verde (activo), Rojo (pausa/objetivo alcanzado)
+        </div>
+    </div>
+
+    <script>
+        let timerInterval = null;
+        let longSessionInterval = null;
+        let metronomeInterval = null;
+        let isRunning = false;
+        let isPaused = false;
+        let currentTime = 0;
+        let currentRound = 1;
+        let totalRounds = 10;
+        let startDuration = 5;
+        let increment = 1;
+        let maxDuration = 20;
+        let currentDuration = 5;
+        let isResting = false;
+        let isPrecounting = false;
+        let precountDuration = 3;
+        let totalElapsedTime = 0;
+        let completedRounds = 0;
+        let metronomeEnabled = true;
+        let bpm = 120;
+        let baseBpm = 120;
+        let lastTapTime = 0;
+        let tapCount = 0;
+        let wheelStartAngle = 0;
+        let wheelStartBPM = 120;
+        let metronomeMode = 'exercise';
+        let soundType = 'clave';
+        let longSessionTime = 0;
+        let longSessionRunning = false;
+        let longSessionPaused = false;
+        let bpmStart = 120;
+        let bpmTarget = 180;
+        let bpmIncrement = 5;
+        let bpmIncrementTime = 2;
+        let maxBPMReached = 120;
+        let minBPMReached = 120;
+        let bpmHistory = [];
+        let sessionsCompleted = 0;
+        let lastBpmIncreaseTime = 0;
+        let durationUnit = 'seconds';
+
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const bpmWheel = document.getElementById('bpmWheel');
+
+        // Sonidos
+        function playSound(frequency = 800, duration = 100, volume = 0.3) {
+            const now = audioContext.currentTime;
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            
+            osc.frequency.value = frequency;
+            osc.type = 'sine';
+            
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + duration / 1000);
+            
+            osc.start(now);
+            osc.stop(now + duration / 1000);
+        }
+
+        function playMetronomeSound() {
+            if (soundType === 'clave') {
+                const now = audioContext.currentTime;
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                osc.type = 'sine';
+                
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (soundType === 'bell') {
+                playSound(800, 150, 0.3);
+            } else if (soundType === 'beep') {
+                playSound(1000, 100, 0.3);
+            } else if (soundType === 'click') {
+                playSound(600, 50, 0.2);
+            }
+        }
+
+        function playAlarmSound() {
+            const now = audioContext.currentTime;
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            
+            osc.frequency.value = 800;
+            osc.type = 'sine';
+            
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            
+            osc.start(now);
+            osc.stop(now + 0.3);
+        }
+
+        // Rueda de BPM
+        bpmWheel.addEventListener('mousedown', startWheelDrag);
+        bpmWheel.addEventListener('touchstart', startWheelDrag);
+
+        function startWheelDrag(e) {
+            e.preventDefault();
+            wheelStartAngle = getAngle(e);
+            wheelStartBPM = bpm;
+            
+            document.addEventListener('mousemove', dragWheel);
+            document.addEventListener('touchmove', dragWheel);
+            document.addEventListener('mouseup', stopWheelDrag);
+            document.addEventListener('touchend', stopWheelDrag);
+        }
+
+        function getAngle(e) {
+            const rect = bpmWheel.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            return Math.atan2(clientY - centerY, clientX - centerX) * (180 / Math.PI);
+        }
+
+        function dragWheel(e) {
+            const currentAngle = getAngle(e);
+            const angleDiff = currentAngle - wheelStartAngle;
+            
+            const bpmChange = Math.round(angleDiff / 2);
+            let newBpm = wheelStartBPM + bpmChange;
+            
+            newBpm = Math.max(40, Math.min(240, newBpm));
+            
+            bpm = newBpm;
+            updateBPMDisplay();
+            updateLongSessionSettings(); // Actualizar BPM inicial en sesión larga
+            
+            // Sincronizar metrónomo si está corriendo (cualquier modo)
+            if (isRunning || longSessionRunning || metronomeInterval) {
+                stopMetronome();
+                startMetronome();
+            }
+        }
+
+        function stopWheelDrag() {
+            document.removeEventListener('mousemove', dragWheel);
+            document.removeEventListener('touchmove', dragWheel);
+            document.removeEventListener('mouseup', stopWheelDrag);
+            document.removeEventListener('touchend', stopWheelDrag);
+        }
+
+        function updateBPMDisplay() {
+            document.getElementById('bpmDisplay').textContent = Math.round(bpm);
+            document.getElementById('bpmValue').textContent = Math.round(bpm);
+        }
+
+        function setMetronomeMode(mode) {
+            metronomeMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function updateSoundType() {
+            soundType = document.getElementById('soundType').value;
+        }
+
+        function startMetronome() {
+            if (metronomeInterval) clearInterval(metronomeInterval);
+            
+            const beatDuration = (60 / bpm) * 1000;
+            
+            metronomeInterval = setInterval(() => {
+                if (metronomeEnabled) {
+                    playMetronomeSound();
+                }
+            }, beatDuration);
+        }
+
+        function stopMetronome() {
+            if (metronomeInterval) {
+                clearInterval(metronomeInterval);
+                metronomeInterval = null;
+            }
+        }
+
+        function toggleMetronome() {
+            metronomeEnabled = !metronomeEnabled;
+            document.getElementById('metronomeToggle').classList.toggle('active');
+        }
+
+        // Calcular rondas automáticamente
+        function calculateTotalRounds() {
+            const maxDurationInput = document.getElementById('maxDuration');
+            const totalRoundsInput = document.getElementById('totalRounds');
+            const totalRoundsLabel = document.getElementById('totalRoundsLabel');
+            
+            if (increment === 0) {
+                // Si no hay incremento, es un timer normal
+                // Duración máxima = duración inicial (no editable)
+                maxDuration = startDuration;
+                maxDurationInput.disabled = true;
+                maxDurationInput.style.opacity = '0.5';
+                maxDurationInput.style.backgroundColor = '#0a0a0a';
+                
+                // El usuario puede definir el número de rondas
+                totalRoundsInput.disabled = false;
+                totalRoundsInput.style.opacity = '1';
+                totalRoundsInput.style.backgroundColor = '#1a1a1a';
+                totalRoundsLabel.textContent = 'Total de rondas';
+                
+                totalRounds = parseInt(totalRoundsInput.value) || 1;
+            } else {
+                // Con incremento, calcular rondas automáticamente
+                maxDurationInput.disabled = false;
+                maxDurationInput.style.opacity = '1';
+                maxDurationInput.style.backgroundColor = '#1a1a1a';
+                
+                totalRoundsInput.disabled = true;
+                totalRoundsInput.style.opacity = '0.5';
+                totalRoundsInput.style.backgroundColor = '#0a0a0a';
+                totalRoundsLabel.textContent = 'Total de rondas (calculado)';
+                
+                let rounds = 0;
+                let duration = startDuration;
+                
+                while (duration <= maxDuration) {
+                    rounds++;
+                    duration += increment;
+                }
+                
+                totalRounds = Math.max(1, rounds);
+                totalRoundsInput.value = totalRounds;
+            }
+        }
+
+        function updateSettings() {
+            if (!isRunning) {
+                durationUnit = document.getElementById('durationUnit').value;
+                startDuration = parseInt(document.getElementById('startDuration').value);
+                increment = parseInt(document.getElementById('increment').value);
+                maxDuration = parseInt(document.getElementById('maxDuration').value);
+                precountDuration = parseInt(document.getElementById('precountDuration').value);
+                
+                calculateTotalRounds();
+                
+                currentDuration = startDuration;
+                currentRound = 1;
+                document.getElementById('currentDuration').textContent = startDuration;
+                document.getElementById('durationUnitDisplay').textContent = durationUnit === 'minutes' ? 'm' : 's';
+                updateDisplay();
+            }
+        }
+
+        function updateTotalRounds() {
+            if (!isRunning && increment === 0) {
+                // Solo actualizar si estamos en modo timer normal (incremento = 0)
+                totalRounds = parseInt(document.getElementById('totalRounds').value) || 1;
+                updateDisplay();
+            }
+        }
+
+        function updateLongSessionSettings() {
+            // Sincronizar BPM inicial con el metrónomo
+            bpmStart = Math.round(bpm);
+            
+            // Obtener configuración de aceleración
+            const sessionDuration = parseInt(document.getElementById('sessionDuration').value) || 20;
+            bpmIncrement = parseInt(document.getElementById('bpmIncrement').value) || 0;
+            bpmIncrementTime = parseInt(document.getElementById('bpmIncrementTime').value) || 0;
+            
+            // Si no hay incremento o no hay tiempo de incremento, el BPM final es igual al inicial
+            if (bpmIncrement === 0 || bpmIncrementTime === 0) {
+                bpmTarget = bpmStart;
+            } else {
+                // Calcular BPM final automáticamente
+                // BPM final = BPM inicial + (número de incrementos * incremento por BPM)
+                const numberOfIncrements = Math.floor(sessionDuration / bpmIncrementTime);
+                bpmTarget = bpmStart + (numberOfIncrements * bpmIncrement);
+                
+                // Limitar BPM máximo a 240
+                bpmTarget = Math.min(bpmTarget, 240);
+            }
+            
+            calculateLongSessionDuration();
+        }
+
+        function calculateLongSessionDuration() {
+            // Calcular cuántos incrementos se necesitan
+            const totalBpmDifference = bpmTarget - bpmStart;
+            const numberOfIncrements = Math.ceil(totalBpmDifference / bpmIncrement);
+            
+            // Duración total = número de incrementos * tiempo entre incrementos
+            const estimatedDurationMinutes = numberOfIncrements * bpmIncrementTime;
+            
+            // Actualizar display
+            document.getElementById('bpmFinal').value = bpmTarget;
+            document.getElementById('bpmStartDisplay').textContent = bpmStart;
+            document.getElementById('bpmTargetDisplay').textContent = bpmTarget;
+            document.getElementById('totalIncrements').textContent = numberOfIncrements;
+        }
+
+        function calculateDurationForRound(round) {
+            const duration = startDuration + (increment * (round - 1));
+            return Math.min(duration, maxDuration);
+        }
+
+        function convertTimeToSeconds(value, unit) {
+            return unit === 'minutes' ? value * 60 : value;
+        }
+
+        function startPreCount() {
+            isPrecounting = true;
+            let countDown = precountDuration;
+            
+            document.getElementById('status').textContent = 'Descansando';
+            document.getElementById('status').classList.remove('paused', 'stopped', 'resting');
+            document.getElementById('status').classList.add('resting');
+            
+            const preCountInterval = setInterval(() => {
+                if (countDown > 0) {
+                    document.getElementById('timerDisplay').textContent = countDown;
+                    document.getElementById('timerDisplay').classList.remove('active', 'paused');
+                    document.getElementById('timerDisplay').classList.add('precounting');
+                    countDown--;
+                } else {
+                    clearInterval(preCountInterval);
+                    isPrecounting = false;
+                    currentTime = 0;
+                    playAlarmSound();
+                    document.getElementById('timerDisplay').classList.remove('precounting');
+                    document.getElementById('timerDisplay').classList.add('active');
+                    document.getElementById('status').textContent = 'En progreso...';
+                    document.getElementById('status').classList.remove('resting');
+                    updateDisplay();
+                }
+            }, 1000);
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+
+            isRunning = true;
+            isPaused = false;
+            currentRound = 1;
+            completedRounds = 0;
+            currentDuration = calculateDurationForRound(currentRound);
+            currentTime = 0;
+            
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('status').textContent = 'En progreso...';
+            document.getElementById('status').classList.remove('paused', 'stopped', 'resting');
+            document.getElementById('timerDisplay').classList.remove('paused');
+            document.getElementById('timerDisplay').classList.add('active');
+
+            startMetronome();
+
+            function runExerciseRound() {
+                // Calcular duración en segundos para esta ronda
+                const durationInSeconds = convertTimeToSeconds(currentDuration, durationUnit);
+                currentTime = 0; // Reiniciar contador para esta ronda
+                
+                timerInterval = setInterval(() => {
+                    if (!isRunning) return;
+
+                    currentTime++;
+                    totalElapsedTime++;
+                    updateDisplay();
+
+                    if (currentTime >= durationInSeconds) {
+                        playAlarmSound();
+                        clearInterval(timerInterval);
+                        
+                        completedRounds++;
+                        currentRound++;
+                        
+                        if (completedRounds >= totalRounds) {
+                            endSession();
+                            return;
+                        }
+                        
+                        currentDuration = calculateDurationForRound(currentRound);
+                        startPreCount();
+                        
+                        setTimeout(() => {
+                            if (isRunning) {
+                                runExerciseRound();
+                            }
+                        }, (precountDuration + 1) * 1000);
+                    }
+                }, 1000);
+            }
+
+            runExerciseRound();
+        }
+
+        function pauseTimer() {
+            if (!isRunning) return;
+
+            isPaused = true;
+            isRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+            document.getElementById('status').textContent = 'Pausado';
+            document.getElementById('status').classList.add('paused');
+            document.getElementById('timerDisplay').classList.remove('active', 'precounting');
+            document.getElementById('timerDisplay').classList.add('paused');
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            stopMetronome();
+            isRunning = false;
+            isPaused = false;
+            isPrecounting = false;
+            currentTime = 0;
+            currentRound = 1;
+            currentDuration = startDuration;
+            completedRounds = 0;
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('status').textContent = 'Detenido';
+            document.getElementById('status').classList.add('stopped');
+            document.getElementById('timerDisplay').classList.remove('blinking', 'paused', 'precounting');
+            document.getElementById('timerDisplay').classList.add('active');
+            
+            updateDisplay();
+        }
+
+        function resetTimer() {
+            stopTimer();
+        }
+
+        function endSession() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('status').textContent = '✓ Sesión completada';
+            document.getElementById('status').classList.remove('paused', 'resting');
+            playAlarmSound();
+            setTimeout(() => playAlarmSound(), 200);
+        }
+
+        // Long Session Functions
+        function startLongSession() {
+            if (longSessionRunning) return;
+
+            longSessionRunning = true;
+            longSessionPaused = false;
+            longSessionTime = 0;
+            bpmHistory = [];
+            
+            // Leer valores del DOM correctamente
+            bpmStart = Math.round(bpm); // Usar el BPM actual del metrónomo
+            bpmIncrement = parseInt(document.getElementById('bpmIncrement').value) || 5;
+            bpmIncrementTime = parseInt(document.getElementById('bpmIncrementTime').value) || 2;
+            
+            // Calcular BPM target
+            const sessionDuration = parseInt(document.getElementById('sessionDuration').value) || 20;
+            const numberOfIncrements = Math.floor(sessionDuration / bpmIncrementTime);
+            bpmTarget = bpmStart + (numberOfIncrements * bpmIncrement);
+            bpmTarget = Math.min(bpmTarget, 240);
+            
+            bpm = bpmStart;
+            updateBPMDisplay();
+            
+            maxBPMReached = bpm;
+            minBPMReached = bpm;
+            lastBpmIncreaseTime = 0;
+            
+            playAlarmSound();
+            setTimeout(() => playAlarmSound(), 200);
+            
+            startMetronome();
+
+            longSessionInterval = setInterval(() => {
+                if (!longSessionRunning || longSessionPaused) return;
+
+                longSessionTime++;
+                
+                // Convertir tiempo a minutos
+                const minutesElapsed = Math.floor(longSessionTime / 60);
+                
+                // Verificar si debe aumentar BPM
+                if (minutesElapsed > lastBpmIncreaseTime && minutesElapsed % bpmIncrementTime === 0 && minutesElapsed > 0) {
+                    const newBPM = bpm + bpmIncrement;
+                    
+                    if (newBPM <= bpmTarget) {
+                        bpm = newBPM;
+                        lastBpmIncreaseTime = minutesElapsed;
+                        updateBPMDisplay();
+                        stopMetronome();
+                        startMetronome();
+                        bpmHistory.push(bpm);
+                    } else if (bpm < bpmTarget) {
+                        // Última aceleración hasta el objetivo
+                        bpm = bpmTarget;
+                        lastBpmIncreaseTime = minutesElapsed;
+                        updateBPMDisplay();
+                        stopMetronome();
+                        startMetronome();
+                        bpmHistory.push(bpm);
+                    } else if (bpm === bpmTarget && newBPM > bpmTarget) {
+                        // Objetivo alcanzado
+                        endLongSession();
+                        return;
+                    }
+                } else if (bpm < bpmTarget) {
+                    bpmHistory.push(bpm);
+                }
+                
+                // Actualizar estadísticas
+                maxBPMReached = Math.max(maxBPMReached, bpm);
+                minBPMReached = Math.min(minBPMReached, bpm);
+                
+                updateLongSessionDisplay();
+
+                // Calcular duración máxima automáticamente
+                const totalBpmDifference = bpmTarget - bpmStart;
+                const numberOfIncrementsCalc = Math.ceil(totalBpmDifference / bpmIncrement);
+                const maxSeconds = numberOfIncrementsCalc * bpmIncrementTime * 60;
+
+                if (longSessionTime >= maxSeconds) {
+                    endLongSession();
+                }
+            }, 1000);
+        }
+
+        function pauseLongSession() {
+            if (!longSessionRunning) return;
+
+            longSessionPaused = !longSessionPaused;
+            if (longSessionPaused) {
+                document.getElementById('longSessionTimer').classList.add('paused');
+            } else {
+                document.getElementById('longSessionTimer').classList.remove('paused');
+            }
+        }
+
+        function stopLongSession() {
+            clearInterval(longSessionInterval);
+            stopMetronome();
+            longSessionRunning = false;
+            longSessionPaused = false;
+            longSessionTime = 0;
+            bpmHistory = [];
+            document.getElementById('longSessionTimer').classList.remove('paused');
+            updateLongSessionDisplay();
+        }
+
+        function resetLongSession() {
+            stopLongSession();
+        }
+
+        function endLongSession() {
+            clearInterval(longSessionInterval);
+            longSessionRunning = false;
+            stopMetronome();
+            sessionsCompleted++;
+            
+            playAlarmSound();
+            setTimeout(() => playAlarmSound(), 200);
+            setTimeout(() => playAlarmSound(), 400);
+            
+            // Calcular promedio
+            const avgBPM = bpmHistory.length > 0 ? 
+                Math.round(bpmHistory.reduce((a, b) => a + b, 0) / bpmHistory.length) : 
+                bpm;
+            
+            document.getElementById('maxBPM').textContent = maxBPMReached;
+            document.getElementById('minBPM').textContent = minBPMReached;
+            document.getElementById('avgBPM').textContent = avgBPM;
+            document.getElementById('sessionsCompleted').textContent = sessionsCompleted;
+        }
+
+        function updateLongSessionDisplay() {
+            const minutes = Math.floor(longSessionTime / 60);
+            const seconds = longSessionTime % 60;
+            document.getElementById('longSessionTimer').textContent = 
+                `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            document.getElementById('longSessionBPM').textContent = Math.round(bpm) + ' BPM';
+            
+            // Calcular duración máxima automáticamente
+            const totalBpmDifference = bpmTarget - bpmStart;
+            const numberOfIncrements = Math.ceil(totalBpmDifference / bpmIncrement);
+            const maxSeconds = numberOfIncrements * bpmIncrementTime * 60;
+            
+            // Actualizar barra de progreso
+            const progress = (longSessionTime / maxSeconds) * 100;
+            document.getElementById('progressFill').style.width = Math.min(progress, 100) + '%';
+        }
+
+        function updateDisplay() {
+            const durationInSeconds = convertTimeToSeconds(currentDuration, durationUnit);
+            const minutes = Math.floor(currentTime / 60);
+            const seconds = currentTime % 60;
+            const display = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            
+            const timerDisplay = document.getElementById('timerDisplay');
+            timerDisplay.textContent = display;
+            
+            document.getElementById('roundCounter').textContent = `Ronda ${currentRound} / ${totalRounds}`;
+            document.getElementById('currentDuration').textContent = currentDuration;
+            document.getElementById('durationUnitDisplay').textContent = durationUnit === 'minutes' ? 'm' : 's';
+        }
+
+        function tapTempo() {
+            const now = Date.now();
+            
+            if (now - lastTapTime > 1000) {
+                tapCount = 1;
+            } else {
+                tapCount++;
+                if (tapCount >= 2) {
+                    const interval = now - lastTapTime;
+                    const newBpm = Math.round(60000 / interval);
+                    
+                    if (newBpm >= 40 && newBpm <= 240) {
+                        bpm = newBpm;
+                        updateBPMDisplay();
+                        
+                        if (isRunning || longSessionRunning) {
+                            stopMetronome();
+                            startMetronome();
+                        }
+                    }
+                }
+            }
+            
+            lastTapTime = now;
+            
+            const tapBtn = document.getElementById('tapButton');
+            tapBtn.style.transform = 'scale(0.95)';
+            setTimeout(() => {
+                tapBtn.style.transform = 'scale(1)';
+            }, 100);
+        }
+
+        // Funciones independientes del metrónomo
+        function startIndependentMetronome() {
+            startMetronome();
+            document.getElementById('metronomeStartBtn').disabled = true;
+            document.getElementById('metronomeStopBtn').disabled = false;
+        }
+
+        function stopIndependentMetronome() {
+            stopMetronome();
+            document.getElementById('metronomeStartBtn').disabled = false;
+            document.getElementById('metronomeStopBtn').disabled = true;
+        }
+
+        // Inicializar
+        updateSettings();
+        updateLongSessionSettings();
+        updateLongSessionDisplay();
+    </script>
+</body>
+</html>
